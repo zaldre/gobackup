@@ -235,14 +235,16 @@ func containsOnlyFileChangedWarnings(output string) bool {
 		return false
 	}
 
-	// Check if all non-empty lines are "file changed as we read it" warnings
+	// Check if all non-empty lines are file-changed or file-removed warnings.
+	// GNU tar exits 1 for both; the archive is still valid, it just doesn't
+	// contain a consistent snapshot of the files that were changing.
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
-		// Check if this line is a file-changed warning
-		if !strings.Contains(line, "file changed as we read it") {
+		if !strings.Contains(line, "file changed as we read it") &&
+			!strings.Contains(line, "File removed before we read it") {
 			return false
 		}
 	}

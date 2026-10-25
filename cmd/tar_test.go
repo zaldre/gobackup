@@ -152,3 +152,37 @@ func TestTarFilePattern(t *testing.T) {
 		t.Errorf("Pattern = %s, want %s", pattern, expectedPattern)
 	}
 }
+
+func TestContainsOnlyFileChangedWarnings(t *testing.T) {
+	tests := []struct {
+		name     string
+		output   string
+		expected bool
+	}{
+		{
+			name:     "file changed",
+			output:   "tar: ./radarr: file changed as we read it\n",
+			expected: true,
+		},
+		{
+			name: "file changed and file removed",
+			output: "tar: ./radarr/radarr.db-wal: File removed before we read it\n" +
+				"tar: ./radarr: file changed as we read it\n",
+			expected: true,
+		},
+		{
+			name: "permission denied alongside file changed",
+			output: "tar: ./grafana/grafana.db: Cannot open: Permission denied\n" +
+				"tar: ./radarr: file changed as we read it\n",
+			expected: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := containsOnlyFileChangedWarnings(tt.output); got != tt.expected {
+				t.Errorf("containsOnlyFileChangedWarnings(%q) = %v, want %v", tt.output, got, tt.expected)
+			}
+		})
+	}
+}
