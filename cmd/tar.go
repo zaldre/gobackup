@@ -238,13 +238,19 @@ func containsOnlyFileChangedWarnings(output string) bool {
 	// Check if all non-empty lines are file-changed or file-removed warnings.
 	// GNU tar exits 1 for both; the archive is still valid, it just doesn't
 	// contain a consistent snapshot of the files that were changing.
+	//
+	// "socket ignored" is also benign: tar never archives sockets, and the
+	// notice does not affect its exit code. It must still be allowed here,
+	// because it appears alongside a file-changed warning whenever a live
+	// app (e.g. qBittorrent's ipc-socket) has a socket in the source tree.
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
 		if !strings.Contains(line, "file changed as we read it") &&
-			!strings.Contains(line, "File removed before we read it") {
+			!strings.Contains(line, "File removed before we read it") &&
+			!strings.HasSuffix(line, ": socket ignored") {
 			return false
 		}
 	}

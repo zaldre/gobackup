@@ -171,6 +171,12 @@ func TestContainsOnlyFileChangedWarnings(t *testing.T) {
 			expected: true,
 		},
 		{
+			name: "socket ignored alongside file changed",
+			output: "tar: ./radarr: file changed as we read it\n" +
+				"tar: ./qbittorrent/qBittorrent/ipc-socket: socket ignored\n",
+			expected: true,
+		},
+		{
 			name: "permission denied alongside file changed",
 			output: "tar: ./grafana/grafana.db: Cannot open: Permission denied\n" +
 				"tar: ./radarr: file changed as we read it\n",
