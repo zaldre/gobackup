@@ -5,7 +5,7 @@ import (
 	"os"
 )
 
-const VERSION = "0.1.1"
+const VERSION = "0.2.0"
 
 func main() {
 	//Setup logic, cmdline args

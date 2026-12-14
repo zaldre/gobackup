@@ -122,6 +122,9 @@ func tar(backup *Backup) error {
 		return fmt.Errorf("destination directory is not writable: %s", backup.Destination)
 	}
 
+	// Clear out .partial archives left by earlier runs that were killed mid-copy.
+	removeStalePartials(backup.Destination, backup.Name, fileExtension, stalePartialAge)
+
 	cmd := exec.Command("sh", "-c", cmdString)
 	output, err := cmd.CombinedOutput()
 
@@ -172,7 +175,7 @@ func tar(backup *Backup) error {
 
 		if isCrossDevice {
 			fmt.Printf("Cross-device move detected, copying file instead...\n")
-			if err := copyFile(tempFilePath, finalPath); err != nil {
+			if err := copyFileAtomic(tempFilePath, finalPath); err != nil {
 				return fmt.Errorf("failed to copy backup to destination: %w", err)
 			}
 			// Remove temp file after successful copy
@@ -257,7 +260,9 @@ func containsOnlyFileChangedWarnings(output string) bool {
 	return true
 }
 
-// copyFile copies a file from src to dst, preserving permissions
+// copyFile copies a file from src to dst, preserving permissions, and flushes
+// dst to stable storage before returning. It writes dst in place: use
+// copyFileAtomic when dst must never be seen half-written.
 func copyFile(src, dst string) error {
 	sourceFile, err := os.Open(src)
 	if err != nil {
@@ -276,12 +281,20 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return fmt.Errorf("failed to create destination file: %w", err)
 	}
-	defer destFile.Close()
-
 	// Copy the file contents
-	_, err = io.Copy(destFile, sourceFile)
-	if err != nil {
+	if _, err := io.Copy(destFile, sourceFile); err != nil {
+		destFile.Close() // the copy error is the one worth returning
 		return fmt.Errorf("failed to copy file contents: %w", err)
+	}
+
+	// On NFS a write error may only surface at fsync or close, so both are
+	// checked: a copy is not complete until the server has acknowledged it.
+	if err := destFile.Sync(); err != nil {
+		destFile.Close() // the sync error is the one worth returning
+		return fmt.Errorf("failed to flush %s: %w", dst, err)
+	}
+	if err := destFile.Close(); err != nil {
+		return fmt.Errorf("failed to close %s: %w", dst, err)
 	}
 
 	// Preserve timestamps
